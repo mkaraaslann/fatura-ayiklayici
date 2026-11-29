@@ -14,7 +14,7 @@
    PICTURE: üstte PDF bırakma alanı, altında sütun şeridi ve canlı tablo
    COLOUR and TYPE: koyu yeşil #00463c zemin, açık limon #e6f5c8, uyarı için mercan #ff6f59; Inter Tight + Inter
    LAYOUT: bırakma alanı ve dosya listesi ilk ekranda, sütun şeridi tablonun hemen üstünde, tablo tam genişlik */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1311);--ink:light-dark(#13201c,#e4ece8);--mut:light-dark(#5a6a65,#93a39d);--line:light-dark(#dde6e2,#23302c);--soft:light-dark(#f3f7f5,#121b18);--chip:light-dark(#e9f2ec,#17231f);--hero:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00634f,#9fd8b9)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1311);--ink:light-dark(#13201c,#e4ece8);--mut:light-dark(#5a6a65,#93a39d);--line:light-dark(#dde6e2,#23302c);--soft:light-dark(#f3f7f5,#121b18);--chip:light-dark(#e9f2ec,#17231f);--hero:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00634f,#9fd8b9);--sel:light-dark(#12925f,#5fd39a);--selbg:light-dark(#ddf3e5,#163a2b);--selcol:light-dark(#f0faf3,#122a20)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -42,10 +42,15 @@ h2{font-size:22px;font-weight:700}
 .files small{display:block;color:#ffc9bf;white-space:normal}
 .iconbtn{flex:none;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:20px;cursor:pointer}
 .iconbtn:hover{background:rgba(255,255,255,.12)}
-.iconbtn:focus-visible,button:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.iconbtn:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chip:focus-visible,th:focus-visible{outline:none}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:14px}
 .bar .sp{flex:1}
 .hint{color:var(--mut);font-size:14px;margin:4px 0 14px}
+.modehint{font-size:15px;margin:0 0 6px;padding:10px 14px;border-radius:10px;background:var(--chip);border:1px solid var(--line)}
+.modehint b{font-weight:600}
+tr.alt td{background:var(--soft)}
+tr.first td{border-top:2px solid var(--line)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;background:transparent;color:var(--ink);font:500 14px Inter,sans-serif;padding:0 14px;min-height:40px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--hero);color:#fff}
@@ -58,9 +63,11 @@ h2{font-size:22px;font-weight:700}
 .grip{color:var(--mut);font-size:12px;letter-spacing:-2px}
 .chip .x,th .x{border:0;background:transparent;color:var(--mut);font-size:18px;width:30px;height:30px;border-radius:6px;cursor:pointer;line-height:1}
 .chip .x:hover,th .x:hover{background:rgba(255,111,89,.18);color:var(--coral)}
-.chip.drag,th.drag{opacity:.45}
-.before{box-shadow:-3px 0 0 var(--coral)}.after{box-shadow:3px 0 0 var(--coral)}
-th.before{box-shadow:inset 3px 0 0 var(--coral)}th.after{box-shadow:inset -3px 0 0 var(--coral)}
+.chip.sel{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel);background:var(--selbg)}
+th.sel{box-shadow:inset 0 0 0 2px var(--sel);background:var(--selbg)}
+tr td.selc{background:var(--selcol)}
+.chip.drag,th.drag{opacity:.55;border-style:dashed}
+.ghost{position:fixed;left:0;top:0;z-index:50;pointer-events:none;padding:9px 14px;border-radius:9px;background:var(--bg);color:var(--ink);border:2px solid var(--sel);box-shadow:0 10px 28px rgba(0,0,0,.22);font:600 14px Inter,sans-serif;white-space:nowrap}
 body.dragging,body.dragging *{cursor:grabbing!important}
 details{margin-top:12px}
 summary{cursor:pointer;font-weight:600;font-size:15px;min-height:40px;display:flex;align-items:center}
@@ -121,7 +128,8 @@ td.long{min-width:260px}
         </div>
         <button type="button" class="btn" id="reset">Varsayılana dön</button>
       </div>
-      <p class="hint">Sırayı değiştirmek için bir sütunu sürükleyin, istemediğinizi × ile çıkarın. Klavyede seçili sütun ← → ile kayar, Delete ile çıkar. Tablo başlıkları da sürüklenebilir.</p>
+      <p class="modehint" id="modeHint"></p>
+      <p class="hint">Bir sütuna dokunduğunuzda yeşil çerçeveyle seçilir, tablodaki sütunu da aynı renkle işaretlenir. Yerini değiştirmek için basılı tutup sürükleyin, istemediğinizi × ile çıkarın. Bunu yukarıdaki kutucuklarda da tablo başlıklarında da yapabilirsiniz. Klavyede seçili sütun ← → ile kayar, Delete ile çıkar.</p>
       <div class="lane" id="lane"><span class="em">Alanlar ilk PDF okunduktan sonra burada listelenir.</span></div>
       <details id="poolWrap" hidden>
         <summary id="poolSum">Listede olmayan alanlar</summary>
@@ -335,8 +343,9 @@ function cellInv(inv,k){
 function rows(){
   const ks=visible(),out=[];
   for(const inv of invoices.filter(i=>i.F)){
-    if(mode==='line'&&inv.lines.length){inv.lines.forEach(l=>out.push(ks.map(k=>R.get(k).line?(l[k]||null):cellInv(inv,k))));}
-    else out.push(ks.map(k=>cellInv(inv,k)));
+    const g=out.gi=(out.gi||0)+1;
+    if(mode==='line'&&inv.lines.length){inv.lines.forEach((l,li)=>{const r=ks.map(k=>R.get(k).line?(l[k]||null):cellInv(inv,k));r.g=g;r.first=li===0;out.push(r);});}
+    else{const r=ks.map(k=>cellInv(inv,k));r.g=g;r.first=true;out.push(r);}
   }
   return {ks,out};
 }
@@ -357,45 +366,87 @@ function renderFields(focusK){
   $('#poolSum').textContent=`Listede olmayan alanlar (${off.length})`;
   $('#pool').innerHTML=GORDER.map(g=>{const its=off.filter(k=>R.get(k).group===g);if(!its.length)return'';return `<div><h3>${esc(GROUPS[g])}</h3><div class="adds">${its.map(k=>{const ex=sample(k);return `<button type="button" class="add" data-add="${esc(k)}">+ ${esc(R.get(k).label)}${ex?`<i>${esc(ex)}</i>`:''}</button>`;}).join('')}</div></div>`;}).join('');
   if(focusK){const el=[...document.querySelectorAll('#lane .chip')].find(c=>c.dataset.k===focusK);if(el)el.focus();}
+  applySel();
 }
 function sample(k){for(const i of invoices){if(!i.F)continue;const v=cellInv(i,k);if(v&&v.t){return v.t.length>22?v.t.slice(0,21)+'…':v.t;}}return '';}
 function renderTable(){
   const {ks,out}=rows(),box=$('#tableBox');
   const n=invoices.filter(i=>i.F).length,nl=invoices.reduce((a,i)=>a+(i.F?i.lines.length:0),0);
-  $('#count').textContent=n?`${n} fatura, ${nl} kalem`:'';
+  $('#count').textContent=n?`${n} fatura, ${nl} kalem · tabloda ${out.length} satır`:'';
+  const multi=invoices.filter(i=>i.F&&i.lines.length>1).length;
+  $('#modeHint').innerHTML=mode==='inv'
+    ?'<b>Fatura başına satır:</b> her fatura tek satırda durur. Birden çok kalemli faturada miktar ve tutarlar toplanır, farklı birim fiyatlar “/” ile yan yana yazılır.'
+    :'<b>Kalem başına satır:</b> faturadaki her ürün ayrı satıra yazılır. Ad, adres gibi fatura bilgileri her kalem satırında tekrar eder, aynı faturanın satırları aynı renkle gruplanır.';
+  if(n&&!multi)$('#modeHint').innerHTML+=' Yüklediğiniz faturaların hepsi tek kalemli olduğu için iki görünüm şu an aynı tabloyu veriyor.';
   if(!n){box.innerHTML='<div class="empty">Henüz fatura yok. Yukarıdaki alana PDF bırakın.</div>';return;}
   if(!ks.length){box.innerHTML='<div class="empty">Görünen sütun yok.</div>';return;}
-  box.innerHTML=`<div class="scroll" id="sc"><table><thead><tr>${ks.map(k=>`<th data-k="${esc(k)}"><span><span class="grip" aria-hidden="true">⋮⋮</span>${esc(R.get(k).label)}<button type="button" class="x" data-x="${esc(k)}" aria-label="${esc(R.get(k).label)} sütununu çıkar">×</button></span></th>`).join('')}</tr></thead><tbody>${out.map(r=>'<tr>'+r.map((v,ci)=>{if(!v||!v.t)return '<td><span class="em">—</span></td>';const g=R.get(ks[ci]).group;return `<td class="${v.n!=null?'num':(/Tarih|Saat|Telefon|TCKN|VKN|No$/.test(R.get(ks[ci]).label)||g==='Fatura'?'nw':v.t.length>28?'long':'')}">${esc(v.t)}</td>`;}).join('')+'</tr>').join('')}</tbody></table></div>`;
+  box.innerHTML=`<div class="scroll" id="sc"><table><thead><tr>${ks.map(k=>`<th tabindex="0" data-k="${esc(k)}"><span><span class="grip" aria-hidden="true">⋮⋮</span>${esc(R.get(k).label)}<button type="button" class="x" data-x="${esc(k)}" aria-label="${esc(R.get(k).label)} sütununu çıkar">×</button></span></th>`).join('')}</tr></thead><tbody>${out.map(r=>`<tr class="${mode==='line'&&r.g%2===0?'alt':''} ${mode==='line'&&r.first&&r.g>1?'first':''}">`+r.map((v,ci)=>{if(!v||!v.t)return '<td><span class="em">—</span></td>';const g=R.get(ks[ci]).group;return `<td class="${v.n!=null?'num':(/Tarih|Saat|Telefon|TCKN|VKN|No$/.test(R.get(ks[ci]).label)||g==='Fatura'?'nw':v.t.length>28?'long':'')}">${esc(v.t)}</td>`;}).join('')+'</tr>').join('')}</tbody></table></div>`;
+  applySel();
 }
 const renderAll=f=>{renderFiles();renderFields(f);renderTable();};
 
-/* ---------- sürükle bırak ---------- */
+/* ---------- seçim ve sürükle bırak ---------- */
 function moveKey(k,t,after){const a=order.filter(x=>x!==k);let i=a.indexOf(t);if(i<0)return;if(after)i++;a.splice(i,0,k);order=a;save();renderFields();renderTable();}
-function hideKey(k){order=order.filter(x=>x!==k);save();}
-let drag=null;
-const clearMark=()=>document.querySelectorAll('.before,.after').forEach(e=>e.classList.remove('before','after'));
+function hideKey(k){order=order.filter(x=>x!==k);if(selK===k)selK=null;save();}
+let selK=null,drag=null,ghost=null;
+const ITEMS='#lane .chip, #tableBox th';
+const findEl=(sel,k)=>[...document.querySelectorAll(sel)].find(e=>e.dataset.k===k);
+function applySel(){
+  document.querySelectorAll('.sel,.selc').forEach(e=>e.classList.remove('sel','selc'));
+  if(!selK)return;
+  document.querySelectorAll(ITEMS).forEach(e=>{if(e.dataset.k===selK)e.classList.add('sel');});
+  const ci=visible().indexOf(selK);
+  if(ci>=0)document.querySelectorAll('#tableBox tbody tr').forEach(tr=>{const c=tr.children[ci];if(c)c.classList.add('selc');});
+  if(drag&&drag.on)document.querySelectorAll(ITEMS).forEach(e=>{if(e.dataset.k===drag.k)e.classList.add('drag');});
+}
+function select(k){selK=k;applySel();}
 document.addEventListener('pointerdown',e=>{
-  if(e.button>0||e.target.closest('button'))return;
-  const el=e.target.closest('#lane .chip, #tableBox th');if(!el)return;
-  drag={el,k:el.dataset.k,sel:el.matches('th')?'#tableBox th':'#lane .chip',x:e.clientX,y:e.clientY,on:false,id:e.pointerId,t:null};
+  if(e.button>0)return;
+  if(e.target.closest('button'))return;
+  const el=e.target.closest(ITEMS);
+  if(!el){if(!e.target.closest('#lane,#tableBox thead,#poolWrap,.seg'))select(null);return;}
+  select(el.dataset.k);
+  drag={k:el.dataset.k,sel:el.matches('th')?'#tableBox th':'#lane .chip',x:e.clientX,y:e.clientY,on:false,id:e.pointerId};
 });
 document.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.on=true;drag.el.classList.add('drag');document.body.classList.add('dragging');}
-  e.preventDefault();clearMark();
-  const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(drag.sel);
-  if(t&&t!==drag.el){const r=t.getBoundingClientRect(),af=e.clientX>r.left+r.width/2;t.classList.add(af?'after':'before');drag.t=t.dataset.k;drag.after=af;}else drag.t=null;
-  const sc=$('#sc');if(drag.sel.startsWith('#tableBox')&&sc){const r=sc.getBoundingClientRect();if(e.clientX>r.right-40)sc.scrollLeft+=14;else if(e.clientX<r.left+40)sc.scrollLeft-=14;}
+  if(!drag.on){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+    drag.on=true;ghost=document.createElement('div');ghost.className='ghost';ghost.textContent=R.get(drag.k).label;document.body.appendChild(ghost);
+    document.body.classList.add('dragging');applySel();
+  }
+  e.preventDefault();
+  ghost.style.transform=`translate(${e.clientX+14}px,${e.clientY+14}px)`;
+  const me=findEl(drag.sel,drag.k),t=document.elementFromPoint(e.clientX,e.clientY)?.closest(drag.sel);
+  if(me&&t&&t.dataset.k!==drag.k){
+    const ks=visible(),di=ks.indexOf(drag.k),ti=ks.indexOf(t.dataset.k),r=t.getBoundingClientRect(),mr=me.getBoundingClientRect();
+    const sameRow=Math.abs(r.top-mr.top)<4,cx=r.left+r.width/2;
+    if(ti>di&&(!sameRow||e.clientX>cx))moveKey(drag.k,t.dataset.k,true);
+    else if(ti<di&&(!sameRow||e.clientX<cx))moveKey(drag.k,t.dataset.k,false);
+  }
+  const sc=$('#sc');
+  if(drag.sel==='#tableBox th'&&sc){const r=sc.getBoundingClientRect();if(e.clientX>r.right-48)sc.scrollLeft+=16;else if(e.clientX<r.left+48)sc.scrollLeft-=16;}
 },{passive:false});
-const endDrag=(e,ok)=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;clearMark();d.el.classList.remove('drag');document.body.classList.remove('dragging');if(ok&&d.on&&d.t)moveKey(d.k,d.t,d.after);};
-document.addEventListener('pointerup',e=>endDrag(e,true));
-document.addEventListener('pointercancel',e=>endDrag(e,false));
-$('#lane').addEventListener('keydown',e=>{
-  const c=e.target.closest('.chip');if(!c)return;const k=c.dataset.k,ks=visible(),i=ks.indexOf(k);
-  if(e.key==='ArrowLeft'&&i>0){e.preventDefault();moveKey(k,ks[i-1],false);renderFields(k);}
-  else if(e.key==='ArrowRight'&&i<ks.length-1){e.preventDefault();moveKey(k,ks[i+1],true);renderFields(k);}
-  else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();hideKey(k);const nx=ks[i+1]||ks[i-1];renderFields(nx);renderTable();}
+function endDrag(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  const d=drag;drag=null;
+  if(ghost){ghost.remove();ghost=null;}
+  document.body.classList.remove('dragging');
+  document.querySelectorAll('.drag').forEach(x=>x.classList.remove('drag'));
+  const el=findEl(d.sel,d.k);if(el&&!d.on)el.focus({preventScroll:true});
+  applySel();
+}
+document.addEventListener('pointerup',endDrag);
+document.addEventListener('pointercancel',endDrag);
+document.addEventListener('keydown',e=>{
+  const c=e.target.closest&&e.target.closest(ITEMS);if(!c)return;
+  const k=c.dataset.k,ks=visible(),i=ks.indexOf(k),sel=c.matches('th')?'#tableBox th':'#lane .chip';
+  const refocus=key=>{const el=findEl(sel,key);if(el)el.focus();};
+  if(e.key==='ArrowLeft'&&i>0){e.preventDefault();selK=k;moveKey(k,ks[i-1],false);refocus(k);}
+  else if(e.key==='ArrowRight'&&i<ks.length-1){e.preventDefault();selK=k;moveKey(k,ks[i+1],true);refocus(k);}
+  else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();hideKey(k);const nx=ks[i+1]||ks[i-1];renderFields();renderTable();if(nx)refocus(nx);}
 });
+document.addEventListener('focusin',e=>{const c=e.target.closest&&e.target.closest(ITEMS);if(c&&c.dataset.k!==selK)select(c.dataset.k);});
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-x]');if(x){hideKey(x.dataset.x);renderFields();renderTable();return;}
   const a=e.target.closest('[data-add]');if(a){order=order.filter(k=>k!==a.dataset.add);order.push(a.dataset.add);save();renderFields();renderTable();return;}
