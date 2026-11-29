@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fatura PDF ayıklayıcı</title>
+<meta name="description" content="e-Arşiv fatura PDF'lerinden alıcı, adres, telefon, kalem ve tutar bilgilerini tarayıcıda tabloya döken araç.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sakin bir masa başı aracı; az söz, net durum bilgisi
+   IDEA: muhasebe masasındaki evrak sepeti ve onun döküm defteri
+   PICTURE: üstte PDF bırakma alanı, altında sütun şeridi ve canlı tablo
+   COLOUR and TYPE: koyu yeşil #00463c zemin, açık limon #e6f5c8, uyarı için mercan #ff6f59; Inter Tight + Inter
+   LAYOUT: bırakma alanı ve dosya listesi ilk ekranda, sütun şeridi tablonun hemen üstünde, tablo tam genişlik */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1311);--ink:light-dark(#13201c,#e4ece8);--mut:light-dark(#5a6a65,#93a39d);--line:light-dark(#dde6e2,#23302c);--soft:light-dark(#f3f7f5,#121b18);--chip:light-dark(#e9f2ec,#17231f);--hero:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00634f,#9fd8b9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px);font-weight:700}
+h2{font-size:22px;font-weight:700}
+.hero{background:var(--hero);color:#fff}
+.hero p{margin:10px 0 0;max-width:62ch;color:#d5e8df}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,48px);align-items:start}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:220px;border:2px dashed var(--lime);border-radius:14px;background:rgba(230,245,200,.07);padding:24px;text-align:center;cursor:pointer;transition:background .15s}
+.drop:hover,.drop.over{background:rgba(230,245,200,.16)}
+.drop:focus-within{outline:3px solid var(--lime);outline-offset:3px}
+.drop b{font:700 22px/1.2 "Inter Tight",sans-serif;color:var(--lime)}
+.drop span{font-size:14px;color:#cfe3d8}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.doc{width:64px;height:76px}
+.files{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px}
+.files li{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border-radius:10px;padding:8px 8px 8px 12px;font-size:14px}
+.files .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files .st{color:var(--lime);white-space:nowrap}
+.files .bad{color:#ffb4a6}
+.files li.warn{box-shadow:inset 3px 0 0 var(--coral)}
+.files small{display:block;color:#ffc9bf;white-space:normal}
+.iconbtn{flex:none;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+.iconbtn:hover{background:rgba(255,255,255,.12)}
+.iconbtn:focus-visible,button:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:14px}
+.bar .sp{flex:1}
+.hint{color:var(--mut);font-size:14px;margin:4px 0 14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);font:500 14px Inter,sans-serif;padding:0 14px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--hero);color:#fff}
+.btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:600 14px Inter,sans-serif;padding:0 16px;min-height:44px;cursor:pointer}
+.btn.pri{background:var(--hero);border-color:var(--hero);color:#fff}
+.btn:hover{border-color:var(--acc)}
+.btn[hidden]{display:none}
+.lane{display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:var(--soft);border:1px solid var(--line);border-radius:12px;min-height:64px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border:1px solid var(--line);border-radius:9px;padding:0 4px 0 8px;min-height:40px;font-size:14px;font-weight:500;cursor:grab;touch-action:none;user-select:none;position:relative}
+.grip{color:var(--mut);font-size:12px;letter-spacing:-2px}
+.chip .x,th .x{border:0;background:transparent;color:var(--mut);font-size:18px;width:30px;height:30px;border-radius:6px;cursor:pointer;line-height:1}
+.chip .x:hover,th .x:hover{background:rgba(255,111,89,.18);color:var(--coral)}
+.chip.drag,th.drag{opacity:.45}
+.before{box-shadow:-3px 0 0 var(--coral)}.after{box-shadow:3px 0 0 var(--coral)}
+th.before{box-shadow:inset 3px 0 0 var(--coral)}th.after{box-shadow:inset -3px 0 0 var(--coral)}
+body.dragging,body.dragging *{cursor:grabbing!important}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600;font-size:15px;min-height:40px;display:flex;align-items:center}
+.pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding:8px 0 4px}
+.pool h3{font:600 13px Inter,sans-serif;color:var(--mut);margin:0 0 6px}
+.pool .adds{display:flex;flex-wrap:wrap;gap:6px}
+.add{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;border:1px dashed var(--line);background:transparent;color:var(--ink);border-radius:8px;font:14px Inter,sans-serif;padding:0 10px;min-height:36px;cursor:pointer;text-align:left}
+.add:hover{border-color:var(--acc);color:var(--acc)}
+.add i{font-style:normal;color:var(--mut);font-size:12px;margin-left:4px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--soft);text-align:left;font-weight:600;padding:6px 4px 6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:grab;touch-action:none;user-select:none;vertical-align:middle}
+th>span{display:inline-flex;align-items:center;gap:6px}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top;max-width:340px}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.nw{white-space:nowrap}
+td.long{min-width:260px}
+.em{color:var(--mut)}
+.empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
+.msg{font-size:14px;color:var(--acc);min-height:1.5em;margin-top:10px}
+.msg.err{color:var(--coral)}
+.note{font-size:13px;color:var(--mut);margin-top:14px}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.drop{min-height:170px}.bar .sp{display:none}}
+@media(prefers-reduced-motion:reduce){.drop{transition:none}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap top">
+    <div>
+      <h1>Fatura PDF'lerinden tablo</h1>
+      <p>e-Arşiv faturalarını bırakın. Alıcının adı, adresi, telefonu, kimlik numarası, kalemler ve tutarlar tek tabloda toplanır. Hangi sütunun görüneceğini ve sırasını aşağıdan siz seçersiniz.</p>
+      <p style="font-size:14px">Dosyalar hiçbir yere gönderilmez. Okuma bu sayfanın içinde, cihazınızda yapılır.</p>
+    </div>
+    <div>
+      <label class="drop" id="drop">
+        <svg class="doc" viewBox="0 0 64 76" aria-hidden="true"><path d="M6 4h36l16 16v50a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" fill="#e6f5c8" opacity=".95"/><path d="M42 4v12a4 4 0 0 0 4 4h12" fill="#b9d99a"/><g fill="#00463c"><rect x="11" y="30" width="30" height="4" rx="2"/><rect x="11" y="40" width="40" height="3" rx="1.5" opacity=".6"/><rect x="11" y="48" width="40" height="3" rx="1.5" opacity=".6"/><rect x="11" y="56" width="22" height="3" rx="1.5" opacity=".6"/></g><rect x="36" y="58" width="22" height="12" rx="3" fill="#ff6f59"/><text x="47" y="67" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="Inter,sans-serif">PDF</text></svg>
+        <b>PDF'leri buraya bırakın</b>
+        <span>ya da dokunup seçin, birden çok dosya olabilir</span>
+        <input id="pick" type="file" accept="application/pdf,.pdf" multiple>
+      </label>
+      <ul class="files" id="files"></ul>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap">
+    <section id="fieldsSec">
+      <div class="bar">
+        <h2>Sütunlar</h2>
+        <span class="sp"></span>
+        <div class="seg" role="group" aria-label="Satır düzeni">
+          <button type="button" data-mode="inv" aria-pressed="true">Fatura başına satır</button>
+          <button type="button" data-mode="line" aria-pressed="false">Kalem başına satır</button>
+        </div>
+        <button type="button" class="btn" id="reset">Varsayılana dön</button>
+      </div>
+      <p class="hint">Sırayı değiştirmek için bir sütunu sürükleyin, istemediğinizi × ile çıkarın. Klavyede seçili sütun ← → ile kayar, Delete ile çıkar. Tablo başlıkları da sürüklenebilir.</p>
+      <div class="lane" id="lane"><span class="em">Alanlar ilk PDF okunduktan sonra burada listelenir.</span></div>
+      <details id="poolWrap" hidden>
+        <summary id="poolSum">Listede olmayan alanlar</summary>
+        <div class="pool" id="pool"></div>
+      </details>
+    </section>
+
+    <section style="margin-top:32px">
+      <div class="bar">
+        <h2>Veri tablosu</h2>
+        <span class="em" id="count"></span>
+        <span class="sp"></span>
+        <button type="button" class="btn pri" id="xlsx" hidden>Excel indir</button>
+        <button type="button" class="btn" id="csv" hidden>CSV indir</button>
+        <button type="button" class="btn" id="copy">Tabloyu kopyala</button>
+      </div>
+      <div id="tableBox"><div class="empty">Henüz fatura yok. Yukarıdaki alana PDF bırakın.</div></div>
+      <div class="msg" id="msg" role="status"></div>
+      <p class="note">Ayıklama, e-Arşiv faturalarının standart düzenine göre yapılır: Sayın bloğu, sağdaki fatura bilgileri, kalem tablosu, toplamlar ve alt notlar. Sütun seçimi ve sırası bu tarayıcıda hatırlanır, fatura verisi saklanmaz.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TR='tr-TR';
+const GROUPS={Fatura:'Fatura bilgileri','Alıcı':'Alıcı',Kalem:'Kalemler',Toplam:'Toplamlar',Not:'Notlar','Satıcı':'Satıcı',Dosya:'Dosya'};
+const GORDER=['Fatura','Alıcı','Kalem','Toplam','Not','Satıcı','Dosya'];
+const DEFAULT=['Fatura|Fatura No','Fatura|Fatura Tarihi','Alıcı|Ad','Alıcı|Soyad','Alıcı|Telefon','Alıcı|Adres','Alıcı|İlçe','Alıcı|İl','Alıcı|E-Posta','Alıcı|TCKN','Alıcı|Pasaport No','Kalem|Mal Hizmet','Kalem|Miktar','Kalem|Birim Fiyat','Kalem|KDV Tutarı','Kalem|Mal Hizmet Tutarı','Toplam|Ödenecek Tutar','Not|Açıklama'];
+const PREF='fatura-ayiklayici-v1';
+
+let order=DEFAULT.slice(), mode='inv';
+try{const p=JSON.parse(localStorage.getItem(PREF)||'null');if(p&&Array.isArray(p.order)){order=p.order.filter(k=>typeof k==='string');}if(p&&(p.mode==='inv'||p.mode==='line'))mode=p.mode;}catch(e){}
+const save=()=>{try{localStorage.setItem(PREF,JSON.stringify({order,mode}))}catch(e){}};
+
+const R=new Map(); // key -> {label, group, line, sum}
+const invoices=[]; // {id, file, F, lines, warn, status}
+let uid=0;
+
+function reg(k,line){
+  if(R.has(k))return;
+  const [group,label]=k.split('|');
+  R.set(k,{label,group,line:!!line,sum:!!line&&/tutar|miktar|toplam/i.test(label)});
+}
+['Alıcı|Telefon','Alıcı|Pasaport No','Fatura|Kalem Sayısı','Dosya|Dosya Adı'].forEach(k=>reg(k));
+
+/* ---------- metin yardımcıları ---------- */
+const FOLD={'İ':'I','I':'I','Ş':'S','Ğ':'G','Ü':'U','Ö':'O','Ç':'C'};
+function fold(s){let o='';for(const ch of s){let u=ch.toLocaleUpperCase(TR);if(u.length!==1)u=ch;o+=FOLD[u]||u;}return o;}
+function tcase(s){if(s!==s.toLocaleUpperCase(TR))return s;return s.toLocaleLowerCase(TR).replace(/(^|[\s(\/-])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase(TR));}
+function parseNum(t){
+  const m=String(t).trim().match(/^(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?)\s*(TL|TRY|USD|EUR|GR|G|KG|ADET|AD|LT|M)?\.?$/i);
+  if(!m)return null;
+  return {n:parseFloat(m[1].replace(/\./g,'').replace(',','.')),u:(m[2]||'').toUpperCase()};
+}
+function val(t,numeric){const v={t:String(t).trim()};if(numeric){const p=parseNum(v.t);if(p){v.n=p.n;v.u=p.u;}}return v;}
+const fmtN=(n,u)=>n.toLocaleString(TR,{minimumFractionDigits:2,maximumFractionDigits:2})+(u?' '+u:'');
+function phone(t){let d=t.replace(/\D/g,'');if(d.startsWith('90')&&d.length===12)d='0'+d.slice(2);if(d.length===10&&d[0]!=='0')d='0'+d;if(d.length===11)return d.slice(0,4)+' '+d.slice(4,7)+' '+d.slice(7,9)+' '+d.slice(9);return t.trim();}
+
+const KEYS=[
+ ['TEL\\s*NO','Telefon','tel'],['TELEFON','Telefon','tel'],['CEP\\s*TEL','Telefon','tel'],['GSM','Telefon','tel'],['TEL','Telefon','tel'],
+ ['FAX','Faks','tel'],['FAKS','Faks','tel'],['E-?\\s?POSTA','E-Posta','mail'],['E-?MAIL','E-Posta','mail'],['WEB\\s*SITESI','Web',''],['WEB','Web',''],
+ ['VERGI\\s*DAIRESI','Vergi Dairesi',''],['VKN','VKN','id'],['TCKN','TCKN','id'],['T\\.?\\s*C\\.?\\s*KIMLIK\\s*NO','TCKN','id'],
+ ['TICARET\\s*SICIL\\s*NO','Ticaret Sicil No','id'],['TICARETSICILNO','Ticaret Sicil No','id'],['MERSIS\\s*NO','Mersis No','id'],['MERSISNO','Mersis No','id'],
+ ['PASAPORT\\s*NO','Pasaport No',''],['PASAPORT','Pasaport No','']];
+const KRE=new RegExp('(^|[\\s,;])('+KEYS.map(k=>k[0]).join('|')+')\\s*:\\s*','g');
+function extractKV(s){
+  const f=fold(s), hits=[];let m;KRE.lastIndex=0;
+  while((m=KRE.exec(f))){const start=m.index+m[1].length;const key=KEYS.find(k=>new RegExp('^(?:'+k[0]+')$').test(m[2]));hits.push({start,end:KRE.lastIndex,label:key[1],kind:key[2]});}
+  const kv=[],extra=[];
+  extra.push(s.slice(0,hits.length?hits[0].start:s.length));
+  hits.forEach((h,i)=>{
+    let v=s.slice(h.end,i+1<hits.length?hits[i+1].start:s.length).trim(),rest='';
+    const re=h.kind==='tel'?/^\+?\d[\d\s()\-]{6,18}\d/:h.kind==='mail'?/^\S+@\S+/:h.kind==='id'?/^[\dA-Z]{5,20}/:null;
+    if(re){const mm=v.match(re);if(mm){rest=v.slice(mm[0].length);v=mm[0];}}
+    if(h.kind==='tel')v=phone(v);
+    kv.push([h.label,v]);extra.push(rest);
+  });
+  return {kv,addr:extra.join(' ').replace(/\s+/g,' ').replace(/\s*,\s*$/,'').trim()};
+}
+function placeOf(addr){const m=addr.match(/([\p{L}.]+)\s*\/\s*(\p{L}+)\s*$/u);return m?{ilce:tcase(m[1]),il:tcase(m[2])}:null;}
+
+/* ---------- PDF okuma ---------- */
+let lib=null;
+const libReady=()=>lib?Promise.resolve(lib):import('./pdf.min.js').then(m=>{m.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.js',document.baseURI).href;lib=m;return m;});
+async function readItems(file){
+  const pdfjs=await libReady();
+  const task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}),doc=await task.promise;
+  let all=[],W=595,off=0;
+  for(let p=1;p<=doc.numPages;p++){
+    const pg=await doc.getPage(p),H=pg.view[3];W=pg.view[2];
+    const tc=await pg.getTextContent();
+    for(const i of tc.items){
+      if(!i.str||!i.str.trim())continue;
+      const y=i.transform[5];if(y>H-34||y<34)continue;
+      all.push({s:i.str.replace(/\u0000/g,'i').replace(/\s+/g,' ').trim(),x:i.transform[4],y:y-off,w:i.width||0});
+    }
+    off+=H+60;
+  }
+  try{await task.destroy();}catch(e){}
+  return {items:all,W};
+}
+function toLines(items){
+  const s=items.slice().sort((a,b)=>b.y-a.y||a.x-b.x),L=[];
+  for(const it of s){const l=L[L.length-1];if(l&&Math.abs(l.y-it.y)<=2.5)l.it.push(it);else L.push({y:it.y,it:[it]});}
+  L.forEach(l=>{l.it.sort((a,b)=>a.x-b.x);l.text=l.it.map(i=>i.s).join(' ');});
+  return L;
+}
+
+function parse({items,W}){
+  const L=toLines(items),F={},lines=[],warn=[];
+  const set=(g,label,t,numeric)=>{t=String(t||'').replace(/\s+/g,' ').trim();if(!t)return;const k=g+'|'+label;reg(k);if(F[k]){if(!F[k].t.includes(t))F[k]=val(F[k].t+' / '+t,false);}else F[k]=val(t,numeric);};
+  const at=re=>L.findIndex(l=>re.test(l.text));
+  const iS=L.findIndex(l=>/^Sayın\b/i.test(l.it[0].s));
+  let iH=L.findIndex(l=>l.it.some(i=>/^Mal\s*Hizmet$/i.test(i.s))&&l.it.some(i=>/Miktar/i.test(i.s)));
+  if(iH<0)iH=L.findIndex(l=>l.it.some(i=>/Miktar/i.test(i.s))&&l.it.some(i=>/Fiyat/i.test(i.s)));
+  const iE=at(/^ETTN\b/i);
+  const keyItems=items.filter(i=>/:$/.test(i.s)&&i.x>W*.5);
+  const RX=keyItems.length?Math.min(...keyItems.map(i=>i.x))-6:W*.62, LX=W*.4;
+  const headEnd=iH>=0?iH:(iE>=0?iE:L.length);
+
+  // sağ sütun: fatura bilgileri
+  for(let j=0;j<headEnd;j++){
+    const r=L[j].it.filter(i=>i.x>=RX);
+    for(let a=0;a<r.length;a++){
+      const s=r[a].s;
+      if(/:$/.test(s)&&r[a+1]){let v=r[a+1].s;const lab=s.slice(0,-1).trim();if(/Tarih/i.test(lab))v=v.replace(/^(\d{2})[-\/](\d{2})[-\/](\d{4})$/,'$1.$2.$3');set('Fatura',lab,v);a++;}
+      else{const m=s.match(/^([^:]{2,30}):\s*(.+)$/);if(m)set('Fatura',m[1].trim(),m[2]);}
+    }
+    for(const i of L[j].it)if(i.x>=LX&&i.x<RX&&/fatura/i.test(i.s))set('Fatura','Belge Türü',i.s);
+  }
+  if(iE>=0)set('Fatura','ETTN',L[iE].text.replace(/^ETTN\s*:?\s*/i,''));
+
+  const leftText=(a,b)=>L.slice(a,b).map(l=>l.it.filter(i=>i.x<LX).map(i=>i.s).join(' ')).filter(Boolean);
+  // satıcı
+  if(iS>0){
+    const t=leftText(0,iS);
+    if(t.length){set('Satıcı','Satıcı Unvan',t[0]);const {kv,addr}=extractKV(t.slice(1).join(' '));kv.forEach(([k,v])=>set('Satıcı','Satıcı '+k,v));set('Satıcı','Satıcı Adres',addr);}
+  }
+  // alıcı
+  if(iS>=0){
+    const stop=[iE,iH].filter(x=>x>iS);const t=leftText(iS+1,stop.length?Math.min(...stop):Math.min(L.length,iS+10));
+    if(t.length){
+      const name=t[0].replace(/^Sayın\s*/i,'').trim();set('Alıcı','Ad Soyad',name);
+      if(/\b(LTD|ŞTİ|ŞTI|A\.?Ş|ANONİM|LİMİTED|ŞİRKETİ|TİC|SAN)\b/i.test(name))set('Alıcı','Ad',name);
+      else{const w=name.split(' ');set('Alıcı','Soyad',w.length>1?w.pop():'');set('Alıcı','Ad',w.join(' '));}
+      const {kv,addr}=extractKV(t.slice(1).join(' '));kv.forEach(([k,v])=>set('Alıcı',k,v));
+      set('Alıcı','Adres',addr);const pl=placeOf(addr);if(pl){set('Alıcı','İlçe',pl.ilce);set('Alıcı','İl',pl.il);}
+    }
+  }
+  // kalem tablosu
+  let after=headEnd;
+  if(iH>=0){
+    const hy=L[iH].y,hl=L.filter(l=>Math.abs(l.y-hy)<=10),hi=hl.flatMap(l=>l.it).sort((a,b)=>a.x-b.x),cols=[];
+    for(const it of hi){const c=cols.find(c=>it.x<c.x2+2&&it.x+it.w>c.x1-2);if(c){c.p.push(it);c.x1=Math.min(c.x1,it.x);c.x2=Math.max(c.x2,it.x+it.w);}else cols.push({x1:it.x,x2:it.x+it.w,p:[it]});}
+    cols.forEach(c=>{c.label=c.p.sort((a,b)=>b.y-a.y).map(i=>i.s).join(' ').replace(/:$/,'').replace(/\s+/g,' ').trim();c.cx=(c.x1+c.x2)/2;});
+    const minY=Math.min(...hl.map(l=>l.y));let j=L.findIndex(l=>l.y<minY-1),cur=null,lastY=0;if(j<0)j=L.length;
+    for(;j<L.length;j++){
+      const l=L[j],f=l.it[0];
+      if(f.x>W*.55&&/toplam|tutar|kdv|matrah|iskonto/i.test(l.text))break;
+      const isRow=/^\d{1,4}$/.test(f.s)&&f.x<cols[0].x2+12;
+      if(!isRow&&!(cur&&lastY-l.y<14&&f.x>cols[0].x2))  {if(cur)break;else continue;}
+      if(isRow){cur={};lines.push(cur);}
+      for(const it of l.it){const cx=it.x+it.w/2;let b=cols[0],d=1e9;for(const c of cols){const dd=Math.abs(c.cx-cx);if(dd<d){d=dd;b=c;}}cur[b.label]=(cur[b.label]?cur[b.label]+' ':'')+it.s;}
+      lastY=l.y;
+    }
+    after=j;
+    lines.forEach((r,ix)=>{const o={};for(const c of cols){if(r[c.label]==null)continue;const k='Kalem|'+c.label;reg(k,true);o[k]=val(r[c.label],!/kod|^s\.?\s*no|sıra/i.test(c.label));}lines[ix]=o;});
+    if(!lines.length)warn.push('Kalem tablosu okunamadı');
+  }else warn.push('Kalem tablosu bulunamadı');
+  // toplamlar ve notlar
+  let bank=false;
+  for(let j=after;j<L.length;j++){
+    const l=L[j],f=l.it[0],last=l.it[l.it.length-1];
+    if(f.x>W*.45&&l.it.length>1&&parseNum(last.s)){set('Toplam',l.it.slice(0,-1).map(i=>i.s).join(' ').replace(/:$/,''),last.s,true);continue;}
+    if(f.x>W*.45)continue;
+    const t=l.text;
+    if(/^[-_=*.\s]{5,}$/.test(t))continue;
+    if(/banka bilgi/i.test(t)){bank=true;continue;}
+    if(bank&&/(IBAN|Hesap No|Şube|Bankası)/i.test(t)){set('Not','Banka Bilgileri',t);continue;}
+    bank=false;
+    if(/^İRSALİYE YERİNE GEÇER$/i.test(t))continue;
+    if(/(https?:\/\/|www\.)/i.test(t)&&t.length>50)continue;
+    if(t.length>100&&/\.$/.test(t)&&!/[=:]/.test(t.slice(0,40)))continue;
+    if(t.includes('=')){for(const part of t.split(/\s+-\s+(?=[^=]{2,40}=)/)){const q=part.indexOf('=');if(q>0)set('Not',tcase(part.slice(0,q).trim()),part.slice(q+1).trim(),true);}continue;}
+    let m=t.match(/^Fatura Tutarı\s+(?!:)(.+)$/i);if(m){set('Not','Tutar (yazıyla)',m[1]);continue;}
+    m=t.match(/^([^:]{2,35}):\s*(.+)$/);if(m){set('Not',tcase(m[1].trim()),m[2]);continue;}
+    set('Not','Açıklama',t);
+  }
+  // kontrol
+  const sumK='Kalem|Mal Hizmet Tutarı',totK=Object.keys(F).find(k=>/^Toplam\|Mal Hizmet Toplam/i.test(k));
+  if(lines.length&&totK&&F[totK].n!=null&&lines.every(r=>r[sumK]&&r[sumK].n!=null)){const s=lines.reduce((a,r)=>a+r[sumK].n,0);if(Math.abs(s-F[totK].n)>.011)warn.push('Kalem tutarlarının toplamı faturadaki toplamla tutmuyor');}
+  if(!F['Fatura|Fatura No'])warn.push('Fatura numarası bulunamadı');
+  return {F,lines,warn};
+}
+
+/* ---------- tablo verisi ---------- */
+const visible=()=>order.filter(k=>R.has(k));
+function cellInv(inv,k){
+  const r=R.get(k);
+  if(k==='Fatura|Kalem Sayısı')return {t:String(inv.lines.length),n:inv.lines.length,u:''};
+  if(k==='Dosya|Dosya Adı')return {t:inv.file};
+  if(!r.line)return inv.F[k];
+  const vs=inv.lines.map(l=>l[k]).filter(Boolean);if(!vs.length)return null;
+  if(vs.length===1)return vs[0];
+  if(r.sum&&vs.every(v=>v.n!=null&&v.u===vs[0].u)){const n=vs.reduce((a,v)=>a+v.n,0);return {t:fmtN(n,vs[0].u),n,u:vs[0].u};}
+  const u=[...new Set(vs.map(v=>v.t))];return u.length===1?vs[0]:{t:u.join(' / ')};
+}
+function rows(){
+  const ks=visible(),out=[];
+  for(const inv of invoices.filter(i=>i.F)){
+    if(mode==='line'&&inv.lines.length){inv.lines.forEach(l=>out.push(ks.map(k=>R.get(k).line?(l[k]||null):cellInv(inv,k))));}
+    else out.push(ks.map(k=>cellInv(inv,k)));
+  }
+  return {ks,out};
+}
+function unitOf(k,out,ci){const us=new Set(out.map(r=>r[ci]).filter(v=>v&&v.n!=null).map(v=>v.u));return us.size===1?[...us][0]:'';}
+
+/* ---------- çizim ---------- */
+function renderFiles(){
+  $('#files').innerHTML=invoices.map(i=>{
+    const st=i.status==='ok'?(i.F['Fatura|Fatura No']?.t||'okundu'):i.status;
+    const w=i.warn&&i.warn.length?'<small>'+i.warn.map(esc).join(' · ')+'</small>':'';
+    return `<li class="${i.warn&&i.warn.length?'warn':''}"><span class="nm">${esc(i.file)}${w}</span><span class="st ${i.status==='hata'||i.dup?'bad':''}">${esc(i.dup?'zaten listede':st)}</span><button class="iconbtn" data-rm="${i.id}" aria-label="${esc(i.file)} dosyasını kaldır">×</button></li>`;}).join('');
+}
+function renderFields(focusK){
+  const ks=visible(),has=invoices.some(i=>i.F);
+  $('#lane').innerHTML=!has?'<span class="em">Alanlar ilk PDF okunduktan sonra burada listelenir.</span>':ks.length?ks.map(k=>`<span class="chip" tabindex="0" data-k="${esc(k)}"><span class="grip" aria-hidden="true">⋮⋮</span><span>${esc(R.get(k).label)}</span><button type="button" class="x" data-x="${esc(k)}" aria-label="${esc(R.get(k).label)} sütununu çıkar">×</button></span>`).join(''):'<span class="em">Tüm sütunları çıkardınız. Aşağıdan geri ekleyebilirsiniz.</span>';
+  const off=[...R.keys()].filter(k=>!ks.includes(k));
+  $('#poolWrap').hidden=!has||!off.length;
+  $('#poolSum').textContent=`Listede olmayan alanlar (${off.length})`;
+  $('#pool').innerHTML=GORDER.map(g=>{const its=off.filter(k=>R.get(k).group===g);if(!its.length)return'';return `<div><h3>${esc(GROUPS[g])}</h3><div class="adds">${its.map(k=>{const ex=sample(k);return `<button type="button" class="add" data-add="${esc(k)}">+ ${esc(R.get(k).label)}${ex?`<i>${esc(ex)}</i>`:''}</button>`;}).join('')}</div></div>`;}).join('');
+  if(focusK){const el=[...document.querySelectorAll('#lane .chip')].find(c=>c.dataset.k===focusK);if(el)el.focus();}
+}
+function sample(k){for(const i of invoices){if(!i.F)continue;const v=cellInv(i,k);if(v&&v.t){return v.t.length>22?v.t.slice(0,21)+'…':v.t;}}return '';}
+function renderTable(){
+  const {ks,out}=rows(),box=$('#tableBox');
+  const n=invoices.filter(i=>i.F).length,nl=invoices.reduce((a,i)=>a+(i.F?i.lines.length:0),0);
+  $('#count').textContent=n?`${n} fatura, ${nl} kalem`:'';
+  if(!n){box.innerHTML='<div class="empty">Henüz fatura yok. Yukarıdaki alana PDF bırakın.</div>';return;}
+  if(!ks.length){box.innerHTML='<div class="empty">Görünen sütun yok.</div>';return;}
+  box.innerHTML=`<div class="scroll" id="sc"><table><thead><tr>${ks.map(k=>`<th data-k="${esc(k)}"><span><span class="grip" aria-hidden="true">⋮⋮</span>${esc(R.get(k).label)}<button type="button" class="x" data-x="${esc(k)}" aria-label="${esc(R.get(k).label)} sütununu çıkar">×</button></span></th>`).join('')}</tr></thead><tbody>${out.map(r=>'<tr>'+r.map((v,ci)=>{if(!v||!v.t)return '<td><span class="em">—</span></td>';const g=R.get(ks[ci]).group;return `<td class="${v.n!=null?'num':(/Tarih|Saat|Telefon|TCKN|VKN|No$/.test(R.get(ks[ci]).label)||g==='Fatura'?'nw':v.t.length>28?'long':'')}">${esc(v.t)}</td>`;}).join('')+'</tr>').join('')}</tbody></table></div>`;
+}
+const renderAll=f=>{renderFiles();renderFields(f);renderTable();};
+
+/* ---------- sürükle bırak ---------- */
+function moveKey(k,t,after){const a=order.filter(x=>x!==k);let i=a.indexOf(t);if(i<0)return;if(after)i++;a.splice(i,0,k);order=a;save();renderFields();renderTable();}
+function hideKey(k){order=order.filter(x=>x!==k);save();}
+let drag=null;
+const clearMark=()=>document.querySelectorAll('.before,.after').forEach(e=>e.classList.remove('before','after'));
+document.addEventListener('pointerdown',e=>{
+  if(e.button>0||e.target.closest('button'))return;
+  const el=e.target.closest('#lane .chip, #tableBox th');if(!el)return;
+  drag={el,k:el.dataset.k,sel:el.matches('th')?'#tableBox th':'#lane .chip',x:e.clientX,y:e.clientY,on:false,id:e.pointerId,t:null};
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.on=true;drag.el.classList.add('drag');document.body.classList.add('dragging');}
+  e.preventDefault();clearMark();
+  const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(drag.sel);
+  if(t&&t!==drag.el){const r=t.getBoundingClientRect(),af=e.clientX>r.left+r.width/2;t.classList.add(af?'after':'before');drag.t=t.dataset.k;drag.after=af;}else drag.t=null;
+  const sc=$('#sc');if(drag.sel.startsWith('#tableBox')&&sc){const r=sc.getBoundingClientRect();if(e.clientX>r.right-40)sc.scrollLeft+=14;else if(e.clientX<r.left+40)sc.scrollLeft-=14;}
+},{passive:false});
+const endDrag=(e,ok)=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;clearMark();d.el.classList.remove('drag');document.body.classList.remove('dragging');if(ok&&d.on&&d.t)moveKey(d.k,d.t,d.after);};
+document.addEventListener('pointerup',e=>endDrag(e,true));
+document.addEventListener('pointercancel',e=>endDrag(e,false));
+$('#lane').addEventListener('keydown',e=>{
+  const c=e.target.closest('.chip');if(!c)return;const k=c.dataset.k,ks=visible(),i=ks.indexOf(k);
+  if(e.key==='ArrowLeft'&&i>0){e.preventDefault();moveKey(k,ks[i-1],false);renderFields(k);}
+  else if(e.key==='ArrowRight'&&i<ks.length-1){e.preventDefault();moveKey(k,ks[i+1],true);renderFields(k);}
+  else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();hideKey(k);const nx=ks[i+1]||ks[i-1];renderFields(nx);renderTable();}
+});
+document.addEventListener('click',e=>{
+  const x=e.target.closest('[data-x]');if(x){hideKey(x.dataset.x);renderFields();renderTable();return;}
+  const a=e.target.closest('[data-add]');if(a){order=order.filter(k=>k!==a.dataset.add);order.push(a.dataset.add);save();renderFields();renderTable();return;}
+  const rm=e.target.closest('[data-rm]');if(rm){const i=invoices.findIndex(v=>v.id===+rm.dataset.rm);if(i>=0)invoices.splice(i,1);renderAll();return;}
+  const md=e.target.closest('[data-mode]');if(md){mode=md.dataset.mode;save();syncMode();renderTable();}
+});
+function syncMode(){document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));}
+$('#reset').addEventListener('click',()=>{order=DEFAULT.slice();mode='inv';save();syncMode();renderFields();renderTable();});
+
+/* ---------- dosya alma ---------- */
+async function addFiles(list){
+  const fs=[...list].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
+  if(!fs.length){say('PDF dosyası seçilmedi.',true);return;}
+  for(const f of fs){
+    const inv={id:++uid,file:f.name,status:'okunuyor…',warn:[]};invoices.push(inv);renderFiles();
+    try{
+      const res=parse(await readItems(f));
+      const no=res.F['Fatura|Fatura No']?.t||res.F['Fatura|ETTN']?.t;
+      if(no&&invoices.some(o=>o!==inv&&o.F&&(o.F['Fatura|Fatura No']?.t||o.F['Fatura|ETTN']?.t)===no)){inv.dup=true;inv.status='ok';inv.warn=[];}
+      else Object.assign(inv,res,{status:'ok'});
+    }catch(err){inv.status='hata';inv.warn=['PDF okunamadı: '+(err&&err.message?err.message:String(err))];}
+    renderAll();
+  }
+  const ok=invoices.filter(i=>i.F).length;say(ok?`${ok} fatura tabloda.`:'');
+}
+$('#pick').addEventListener('change',e=>{addFiles(e.target.files);e.target.value='';});
+const dz=$('#drop');
+['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over');}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over');}));
+dz.addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files)addFiles(e.dataTransfer.files);});
+window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('drop',e=>e.preventDefault());
+
+/* ---------- dışa aktarma ---------- */
+let msgT;function say(t,err){const m=$('#msg');m.textContent=t;m.className='msg'+(err?' err':'');clearTimeout(msgT);if(t)msgT=setTimeout(()=>{m.textContent='';},6000);}
+function matrix(){
+  const {ks,out}=rows();
+  const head=ks.map((k,ci)=>{const u=unitOf(k,out,ci);return R.get(k).label+(u&&u!=='%'?` (${u})`:'');});
+  return {head,out};
+}
+const plainNum=v=>(/^(TL|TRY|USD|EUR)$/.test(v.u)?v.n.toFixed(2):String(Math.round(v.n*1000)/1000)).replace('.',',');
+function delim(sep){
+  const {head,out}=matrix();
+  const q=s=>{s=String(s??'');return /[";\t\n\r]/.test(s)||s.includes(sep)?'"'+s.replace(/"/g,'""')+'"':s;};
+  return [head.map(q).join(sep),...out.map(r=>r.map(v=>!v?'':v.n!=null?plainNum(v):q(v.t)).join(sep))].join('\r\n');
+}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(b){let c=-1;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^-1)>>>0;}
+function zip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const f of files){
+    const nm=enc.encode(f.name),d=enc.encode(f.text),crc=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer),nm,d);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+d.length;
+  }
+  const size=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)]);
+}
+function xlsx(){
+  const {head,out}=matrix(),x=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const col=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;};
+  const str=(r,c,t,s)=>`<c r="${col(c)}${r}" t="inlineStr"${s?` s="${s}"`:''}><is><t xml:space="preserve">${x(t)}</t></is></c>`;
+  const rowsX=[`<row r="1">${head.map((h,c)=>str(1,c,h,1)).join('')}</row>`,...out.map((r,ri)=>`<row r="${ri+2}">${r.map((v,c)=>!v||!v.t?'':v.n!=null?`<c r="${col(c)}${ri+2}" s="2"><v>${v.n}</v></c>`:str(ri+2,c,v.t,0)).join('')}</row>`)];
+  const widths=head.map((h,c)=>Math.min(48,Math.max(h.length+4,...out.map(r=>r[c]&&r[c].t?r[c].t.length+2:0))));
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowsX.join('')}</sheetData></worksheet>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF00463C"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return zip([
+    {name:'[Content_Types].xml',text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {name:'_rels/.rels',text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Faturalar" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+    {name:'xl/_rels/workbook.xml.rels',text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:'xl/styles.xml',text:styles},
+    {name:'xl/worksheets/sheet1.xml',text:sheet}]);
+}
+let dl=null;
+const stamp=()=>new Date().toISOString().slice(0,10);
+async function saveFile(name,data){
+  if(!invoices.some(i=>i.F)){say('Önce PDF ekleyin.',true);return;}
+  if(!dl){const blob=data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'});const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);say(name+' indirildi.');return;}
+  try{await dl.save({filename:name,data});say(name+' kaydedildi.');}
+  catch(err){say(err&&err.code==='declined'?'İndirme iptal edildi.':err&&err.code==='rate_limited'?'Açık bir indirme onayı var, biraz sonra tekrar deneyin.':'İndirme bu görünümde çalışmadı. Tabloyu kopyalayabilirsiniz.',true);}
+}
+$('#xlsx').addEventListener('click',()=>saveFile(`faturalar-${stamp()}.xlsx`,xlsx()));
+$('#csv').addEventListener('click',()=>saveFile(`faturalar-${stamp()}.csv`,'﻿'+delim(';')));
+$('#copy').addEventListener('click',async()=>{
+  if(!invoices.some(i=>i.F)){say('Önce PDF ekleyin.',true);return;}
+  const t=delim('\t');
+  try{await navigator.clipboard.writeText(t);say('Tablo kopyalandı. Excel ya da E-Tablolar\'a yapıştırabilirsiniz.');}
+  catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}ta.remove();say(ok?'Tablo kopyalandı.':'Kopyalama bu görünümde engellendi.',!ok);}
+});
+$('#xlsx').hidden=false;$('#csv').hidden=false;
+if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{dl=d;}).catch(()=>{});
+
+syncMode();renderAll();
+}
+</script>
+</body>
+</html>
